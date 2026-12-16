@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' 'self'; img-src 'self' blob: data: 'self'; media-src blob: 'self'; object-src 'none'; form-action 'self'; base-uri 'none'">
+<title>Кадр · Видеохостинг</title>
+<link rel="icon" href="./static/logo.svg">
+<link rel="preload" href="./static/manrope.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="./static/style.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<header><div class="wrap top">
+<a class="logo" href="./" aria-label="Кадр — главная"><img src="./static/logo.svg" alt="">Кадр</a>
+<form action="./" role="search" class="search">
+<button aria-label="Найти"><svg class="icon" aria-hidden="true"><use href="./static/icons.svg#search"></use></svg></button>
+<input name="q" type="search" placeholder="Поиск видео и авторов" aria-label="Поиск видео и авторов" maxlength="100"><kbd>/</kbd>
+</form>
+<nav class="tools" aria-label="Аккаунт"></nav>
+</div></header>
+<main class="wrap"><div id="notice" class="notice" role="alert" hidden></div>
+<div id="page"><p>Загружаем Кадр…</p><noscript>Для работы сайта включите JavaScript.</noscript></div></main>
+<footer><div class="wrap foot">
+<a class="logo" href="./"><img src="./static/logo.svg" alt="">Кадр</a>
+<span>© 2026 Кадр · Видеохостинг</span>
+<nav><a href="./">Главная</a><a href="?page=about">О сервисе</a><a href="?page=about#rules">Правила</a></nav>
+</div></footer>
+</body></html>
