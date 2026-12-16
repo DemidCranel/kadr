@@ -207,6 +207,10 @@ aside .stats>span:last-child{display:none}
   .account .i-chevron-down{display:none}.tools #theme{width:27px}
 }
 
+#startup>div{visibility:hidden;animation:reveal-start 0s 12s forwards}
+#startup>p{animation:hide-start 0s 12s forwards}
+@keyframes reveal-start{to{visibility:visible}}
+@keyframes hide-start{to{visibility:hidden;height:0;margin:0}}
 #resend{font-weight:700;color:var(--link);min-height:38px}
 #resend:disabled{color:var(--sub)}
 .owner{margin:20px 0;font-size:14px}
