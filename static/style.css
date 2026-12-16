@@ -207,6 +207,8 @@ aside .stats>span:last-child{display:none}
   .account .i-chevron-down{display:none}.tools #theme{width:27px}
 }
 
+#resend{font-weight:700;color:var(--link);min-height:38px}
+#resend:disabled{color:var(--sub)}
 .owner{margin:20px 0;font-size:14px}
 .owner code{display:block;margin:12px 0;user-select:all}
 .owner summary{color:var(--link);font-weight:700}
