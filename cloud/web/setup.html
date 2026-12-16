@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Настройка Supabase · Кадр</title>
+<link rel="stylesheet" href="./static/style.css">
+<style>
+main.wrap{max-width:720px}h1{margin:32px 0 12px}textarea{margin-top:15px;width:100%;min-height:210px;border-radius:12px;padding:12px;border:1px solid var(--edge);background:var(--wash);font:12px/1.55 monospace}ol{padding-left:22px}summary{margin-top:12px;color:var(--link)}#status{font-size:14px}
+</style>
+<main class="wrap">
+<a class="logo" href="./"><img src="./static/logo.svg" alt="">Кадр</a>
+<h1>Настройка Supabase</h1>
+<p>Выполните скрипт один раз в новом пустом проекте. Он создаст таблицы, правила доступа, два закрытых хранилища и каталог из 12 роликов.</p>
+<ol><li>Скопируйте SQL кнопкой ниже.</li>
+<li>Откройте проект в <a href="https://supabase.com/dashboard" target="_blank" rel="noopener"><b>Supabase</b></a>. В разделе <b>SQL Editor</b> создайте новый запрос.</li>
+<li>Вставьте текст целиком и нажмите <b>Run</b>. В результате должны появиться «Кадр готов» и число 12.</li></ol>
+<button class="btn primary" id="copy">Скопировать SQL</button>
+<p role="status" id="status"></p>
+<details><summary>Посмотреть скрипт</summary>
+<textarea readonly spellcheck="false" aria-label="SQL для нового проекта">SQL_CONTENT</textarea></details>
+</main>
+<script>
+const sql=document.querySelector('textarea');
+document.getElementById('copy').onclick=async()=>{
+ const result=document.getElementById('status');
+ try{
+   await navigator.clipboard.writeText(sql.value);
+   result.textContent='Скопировано. Вставьте запрос в SQL Editor.';
+ }catch{
+   document.querySelector('details').open=true;
+   sql.focus();sql.select();sql.setSelectionRange(0,sql.value.length);
+   result.textContent='Нажмите «Копировать» в меню выделенного текста.';
+ }
+};
+</script>
+</html>

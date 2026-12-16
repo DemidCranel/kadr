@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import {readFileSync, readdirSync} from 'node:fs';
+import {PGlite} from '@electric-sql/pglite';
+
+export async function database(browser=false) {
+  const db = new PGlite();
+  await db.exec(`
+    create role anon; create role authenticated; create role service_role;
+    create schema auth; create schema storage;
+    create table auth.users(id uuid primary key, raw_user_meta_data jsonb, email varchar,created_at timestamptz default now(),last_sign_in_at timestamptz);
+    create function auth.uid() returns uuid language sql stable as $$
+      select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
+    $$;
+    create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+    create table storage.objects(bucket_id text,name text,owner_id text);
+    alter table storage.objects enable row level security;
+    grant usage on schema auth,storage to authenticated,anon;
+    grant select,insert,delete on storage.objects to authenticated,anon;
+  `);
+  const dir='supabase/migrations/';
+  if(browser) {
+    const {setup}=await import('./browser.mjs');
+    const results=await db.exec(setup);
+    assert.equal(results.at(-1).rows[0].videos,12);
+    await db.exec(readFileSync(dir+'20261216000300_activity.sql','utf8'));
+  }else for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(dir+f,'utf8'));
+  return db;
+}
+const browser=process.argv.includes('--browser');
+const db=await database(browser);
+const sql=async q=>(await db.query(q)).rows;
+const first=async q=>Object.values((await sql(q))[0])[0];
+const user='00000000-0000-4000-8000-000000000001', admin='00000000-0000-4000-8000-000000000002';
+const role=(r='anon',id='')=>db.exec(`reset role; set role ${r}; set request.jwt.claim.sub='${id}'`);
+await db.exec(`insert into auth.users values ('${user}','{"name":"Автор","admin":true}'),('${admin}','{"name":"Модератор"}');
+${browser?"select kadr.make_admin('"+admin+"')":"update kadr.profiles set admin=true where id='"+admin+"'"}`);
+await role();
+await assert.rejects(sql('select * from kadr_members()'),/permission/);
+await assert.rejects(sql(`select * from kadr_history('${user}')`),/permission/);
+assert.equal(await first('select count(*) from kadr_catalog()'),12);
+assert.equal(await first('select count(*) from kadr_comments(1)'),1);
+assert.equal(await first('select kadr_watch(1)'),18430);
+for(const q of ["select * from kadr.profiles","select kadr_vote(1,1)","select kadr_comment(1,'abc')","select kadr_media(1)","select kadr_moderate(1,'hide')",
+"insert into storage.objects values('kadr-video','x','y')"]) await assert.rejects(sql(q),/permission|row-level/);
+await role('authenticated',user);
+await assert.rejects(sql('select * from kadr_members()'),/forbidden/);
+await assert.rejects(sql(`select * from kadr_history('${user}')`),/forbidden/);
+await sql('select kadr_ping()');
+await sql('select kadr_watch(1)');
+if(browser)await assert.rejects(sql(`select kadr.make_admin('${user}')`),/permission/);
+assert.equal(await first('select kadr_admin()'),false);
+await assert.rejects(sql("select kadr_moderate(1,'hide')"),/forbidden/);
+await sql('select kadr_vote(1,1)');
+assert.equal(await first('select likes from kadr_catalog() where id=1'),988);
+await sql('select kadr_vote(1,-1)');
+assert.equal(await first('select likes from kadr_catalog() where id=1'),987);
+await sql("select kadr_comment(1,'Тест')");
+assert.equal(await first('select count(*) from kadr_comments(1)'),2);
+await assert.rejects(sql(`insert into storage.objects values('kadr-video','${admin}/a.mp4','${user}')`),/row-level/);
+const publish=`select kadr_publish('Тест','','Другое',8,'${user}/a.mp4','${user}/a.jpg')`;
+await assert.rejects(sql(publish),/invalid upload/);
+await sql(`insert into storage.objects values('kadr-video','${user}/a.mp4','${user}'),('kadr-cover','${user}/a.jpg','${user}')`);
+assert.equal(await first(publish),13);
+assert.equal(await first('select count(*) from storage.objects'),browser?2:0);
+if(browser){
+  await role();
+  assert.equal(await first('select count(*) from storage.objects'),2);
+  await role('authenticated',admin);
+  await sql("select kadr_moderate(13,'hide')");
+  await role();
+  assert.equal(await first('select count(*) from storage.objects'),0);
+  await role('authenticated',admin);
+  await sql("select kadr_moderate(13,'show')");
+}
+await role('authenticated',admin);
+assert.equal(await first('select count(*) from storage.objects'),2);
+const members=await sql('select * from kadr_members()');
+assert.equal(members.length,2);
+assert(members.some(m=>m.member===user&&m.last_seen&&m.registered&&m.online));
+const history=()=>sql(`select * from kadr_history('${user}')`);
+assert.deepEqual((await history()).map(a=>a.kind),['upload','comment','rating','rating','view']);
+assert.equal((await history())[1].body,'Тест');
+assert.equal((await history())[2].previous,1);
+assert.equal((await history())[2].rating,-1);
+await role('authenticated',user);
+await sql('select kadr_vote(1,0)');
+await role('authenticated',admin);
+assert.equal((await history())[0].rating,0);
+assert.equal((await sql(`select * from kadr_history('${user}','rating',1)`)).length,2);
+await sql("select kadr_moderate(1,'lock')");
+await assert.rejects(sql("select kadr_comment(1,'Тест')"),/closed/);
+await sql("select kadr_moderate(1,'hide')");
+await role('service_role');
+assert.equal((await sql('select * from kadr_media(1)')).length,0);
+assert.equal(await first('select file from kadr_media(2)'),'demo/4043977.mp4');
+await role();
+assert.equal(await first('select count(*) from kadr_catalog()'),12);
+assert.equal(await first('select count(*) from kadr_comments(1)'),0);
+await role('authenticated',admin);
+await sql("select kadr_moderate(1,'show')");
+await sql("select kadr_moderate(1,'unlock')");
+await sql("select kadr_moderate(1,'delete')");
+assert((await history()).filter(a=>a.video===1).every(a=>a.removed&&!a.body));
+await db.exec('reset role');
+await db.exec(readFileSync('supabase/migrations/20261216000300_activity.sql','utf8'));
+await role('authenticated',admin);
+assert.equal((await history()).length,6);
+assert.equal(await first('select count(*) from kadr_catalog()'),12);
+await db.close();
+console.log('OK: PostgreSQL migrations, guest, author, moderator, storage RLS, private media');
